@@ -4,6 +4,7 @@
 use std::fmt;
 use std::sync::Arc;
 
+pub mod bluetooth;
 mod level;
 mod listen;
 mod props;

@@ -9,6 +9,8 @@ use std::time::{Duration, Instant};
 use log::warn;
 use tauri::{AppHandle, Emitter, LogicalPosition, Manager, WebviewWindow};
 
+use crate::bluetooth::{self, Signal};
+
 pub const LABEL: &str = "panel";
 pub const WIDTH: f64 = 360.0;
 /// A tray click this soon after a blur-hide is the same click that blurred the panel: it must not reopen it.
@@ -179,9 +181,11 @@ fn apply(
             w.show().ok();
             w.set_focus().ok();
             w.emit("panel-shown", ()).ok();
+            bluetooth::signal(app, Signal::PanelShown);
         }
         Step::Hide => {
             w.hide().ok();
+            bluetooth::signal(app, Signal::PanelHidden);
             let shown = |l: &str| {
                 app.get_webview_window(l)
                     .is_some_and(|w| w.is_visible().unwrap_or(false))

@@ -5,16 +5,16 @@ use std::sync::Mutex;
 use std::sync::mpsc::Receiver;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use log::{debug, error, info, warn};
+use log::{error, info, warn};
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_notification::{NotificationExt, PermissionState};
 use usher_core::{BtAction, BtAddress, Entry, PausedReason, Timestamp};
 use usher_coreaudio::{CoreAudioSystem, Notify};
 
 use crate::activity::{ActivityLog, LABEL};
-use crate::engine::{Clock, Engine, Event, PanelView, Shell, run};
+use crate::engine::{Clock, Engine, EngineHandle, Event, PanelView, Shell, run};
 use crate::store::Store;
-use crate::{logging, tray};
+use crate::{bluetooth, logging, tray};
 
 /// The engine's last view, for a window that opens after the event (`get_view`, `get_settings`).
 pub struct LastView(pub Mutex<Option<PanelView>>);
@@ -102,11 +102,12 @@ impl Shell for TauriShell {
     }
 
     fn bt_link(&self, address: &BtAddress, action: BtAction, attempt: u32) {
-        debug!("{action:?} {} (attempt {attempt})", address.redacted());
+        let engine = self.0.state::<EngineHandle>().inner().clone();
+        bluetooth::start_link(engine, address.clone(), action, attempt);
     }
 
     fn bt_changed(&self) {
-        debug!("bluetooth headsets changed");
+        bluetooth::signal(&self.0, bluetooth::Signal::HeadsetsChanged);
     }
 }
 

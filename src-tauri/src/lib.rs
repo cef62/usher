@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 mod activity;
+mod bluetooth;
 mod commands;
 pub mod engine;
 mod glass;
@@ -50,6 +51,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(shell::LastView(Mutex::new(None)));
     app.manage(activity::ActivityLog::default());
     panel::setup(app.handle());
+    bluetooth::spawn(app.handle(), handle.clone());
     update::setup(app.handle());
     if let Err(e) = tray::build(app.handle()) {
         // an agent app without a tray has no UI and no way to quit
@@ -77,6 +79,32 @@ fn log_panics() {
     }));
 }
 
+fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+    tauri::generate_handler![
+        activity::open_activity,
+        activity::get_activity,
+        activity::get_diagnostics,
+        commands::get_view,
+        commands::run_command,
+        commands::set_level,
+        commands::bt_action,
+        panel::hide_panel,
+        commands::open_settings,
+        commands::quit,
+        settings::get_settings,
+        login::set_login,
+        settings::set_debug,
+        settings::reveal_log,
+        settings::set_update_check,
+        settings::set_notify,
+        update::check_update,
+        whatsnew::open_whatsnew,
+        whatsnew::whatsnew_info,
+        whatsnew::whatsnew_install,
+        commands::close_window
+    ]
+}
+
 fn builder() -> tauri::Builder<tauri::Wry> {
     tauri::Builder::default()
         .plugin(logging::plugin())
@@ -96,28 +124,7 @@ fn builder() -> tauri::Builder<tauri::Wry> {
                 panel::focus_changed(w.app_handle(), *f);
             }
         })
-        .invoke_handler(commands::with_window_guard(tauri::generate_handler![
-            activity::open_activity,
-            activity::get_activity,
-            activity::get_diagnostics,
-            commands::get_view,
-            commands::run_command,
-            commands::set_level,
-            panel::hide_panel,
-            commands::open_settings,
-            commands::quit,
-            settings::get_settings,
-            login::set_login,
-            settings::set_debug,
-            settings::reveal_log,
-            settings::set_update_check,
-            settings::set_notify,
-            update::check_update,
-            whatsnew::open_whatsnew,
-            whatsnew::whatsnew_info,
-            whatsnew::whatsnew_install,
-            commands::close_window
-        ]))
+        .invoke_handler(commands::with_window_guard(handlers()))
 }
 
 pub fn run() {
