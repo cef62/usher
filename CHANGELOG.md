@@ -1,5 +1,11 @@
 # usher
 
+## 0.4.0
+
+### Minor Changes
+
+- 3eef97a: Added battery levels and Connect/Disconnect for Bluetooth headsets in the panel.
+
 ## 0.3.1
 
 ### Patch Changes
