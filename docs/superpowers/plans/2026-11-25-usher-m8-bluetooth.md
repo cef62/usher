@@ -33,6 +33,8 @@
 - **Threading:** `link` runs on a background thread.
 - **Denial** is read from `CBManager.authorization` after a failed call, not from the `IOReturn`.
 - **Attempt ids:** a failed connect returns after about 15.4 s, past the 10 s window, so a failure names its attempt.
+- **Polls after a change:** `bt_appeared` became `bt_changed`. It also fires when a headset leaves, because the old report would hide Connect for up to 60 s after a Disconnect.
+- **Stale report:** Connect is not offered while the scan already has the headset's other role.
 
 ## Global Constraints
 

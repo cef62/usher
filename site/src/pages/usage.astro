@@ -7,6 +7,7 @@ const toc = [
   ['install', 'Install'],
   ['panel', 'The panel'],
   ['volume', 'Volume and mute'],
+  ['bluetooth', 'Bluetooth headsets'],
   ['rank', 'Rank devices'],
   ['auto-switch', 'Auto-switch'],
   ['never-use', 'Never use and Forget'],
@@ -90,6 +91,17 @@ const keys = [
         </ul>
       </section>
 
+      <section id="bluetooth">
+        <h2>Bluetooth headsets</h2>
+        <ul>
+          <li>A connected headset shows its battery level, such as <strong>80%</strong>, or <strong>L 80 · R 75 · case 40</strong> for earbuds that report each part. At 20% or less it uses a warning colour. A headset shows no level when macOS does not report one.</li>
+          <li>The <strong>…</strong> menu of a headset usher has seen before has <strong>Connect</strong> or <strong>Disconnect</strong>. The row shows “Connecting…” until the headset appears.</li>
+          <li>Connecting a headset does not make it active: your priority list decides.</li>
+          <li>macOS asks for the Bluetooth permission the first time you use Connect or Disconnect. If you refuse it, the row shows “Allow usher in System Settings › Privacy &amp; Security › Bluetooth”. Battery levels and switching work without it.</li>
+          <li>If the headset does not answer in 10 seconds, the row shows “Couldn't connect <em>device</em>”. Check that it is on and nearby, then try again.</li>
+        </ul>
+      </section>
+
       <section id="rank">
         <h2>Rank devices</h2>
         <p>The list order is the priority. usher uses the highest-ranked connected device.</p>
@@ -97,7 +109,7 @@ const keys = [
           <li><strong>Drag</strong> a row to a new place.</li>
           <li><strong>Click</strong> a row, or focus it and press <kbd>Return</kbd>, to move it to the top. This also clears Never use for it.</li>
           <li><strong>Keyboard:</strong> focus a row, then press <kbd>Alt+↑</kbd> or <kbd>Alt+↓</kbd> to move it.</li>
-          <li><strong>… menu</strong> on a row: <strong>Move up</strong>, <strong>Move down</strong>, <strong>Never use</strong> (or <strong>Use</strong>) and, for a disconnected device, <strong>Forget…</strong>.</li>
+          <li><strong>… menu</strong> on a row: <strong>Move up</strong>, <strong>Move down</strong>, <strong>Never use</strong> (or <strong>Use</strong>) and, for a disconnected device, <strong>Forget…</strong>. Bluetooth headsets also have <a href="#bluetooth">Connect or Disconnect</a>.</li>
         </ul>
         <Shot name="panel-menu" alt="The usher panel with the … menu open on the AirPods Pro row: Move up, Move down, Never use and Forget…." caption="The … menu of a disconnected device." narrow />
         <p>The order is saved at once and kept after a restart. A new order applies at once too: usher switches to the new top device if it is connected. VoiceOver reads each row, such as “AirPods Pro, 3 of 5, disconnected, last seen 2 d”, and announces each move.</p>
