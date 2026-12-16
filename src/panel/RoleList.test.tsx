@@ -13,7 +13,7 @@ const row = (k: string, name: string, rank: number | null): Row => ({
 const abc = () => [row("a", "A", 1), row("b", "B", 2), row("c", "C", 3)];
 let sent: Command[] = [];
 const send = async (c: Command) => (sent.push(c), true);
-const list = (rows: Row[]) => <RoleList role="output" rows={rows} now={now} send={send} />;
+const list = (rows: Row[]) => <RoleList role="output" rows={rows} now={now} send={send} bluetooth={{}} btAction={async () => true} />;
 
 const rowButton = (r: Element, name: string) =>
   [...r.querySelectorAll<HTMLElement>(".row-main")].find((b) => b.getAttribute("aria-label")?.startsWith(name + ","))!;
@@ -95,12 +95,12 @@ test("a view that arrives mid-drag is used for the drop", async () => {
 });
 
 test("a refused command shows its text and the rows go back to the engine's order", async () => {
-  const view = { autoSwitch: true, debug: false, notifySwitches: true, paused: null, readOnly: false, update: null, input: [], errors: { output: null, input: null }, levels: { output: null, input: null }, levelErrors: { output: null, input: null }, output: abc() };
+  const view = { autoSwitch: true, debug: false, notifySwitches: true, paused: null, readOnly: false, update: null, input: [], errors: { output: null, input: null }, levels: { output: null, input: null }, levelErrors: { output: null, input: null }, bluetooth: {}, output: abc() };
   const Harness = () => {
     const [error, setError] = useState<string | null>(null);
     const actions = {
       send: async () => { setError("the output list changed; reload and retry"); return false; },
-      setLevel: async () => {}, hide() {}, openSettings() {}, openWhatsNew() {}, openActivity() {}, quit() {},
+      setLevel: async () => {}, btAction: async () => true, hide() {}, openSettings() {}, openWhatsNew() {}, openActivity() {}, quit() {},
     };
     return <PanelView view={view} error={error} now={now} actions={actions} />;
   };

@@ -19,13 +19,13 @@ const v = (p: Partial<View> = {}): View => ({
   ],
   input: [row("mic-uid", "mic", 1, { active: true })],
   errors: { output: null, input: null }, update: null,
-  levels: { output: { volume: 0.5, muted: false }, input: { volume: 0.8, muted: false } }, levelErrors: { output: null, input: null },
+  levels: { output: { volume: 0.5, muted: false }, input: { volume: 0.8, muted: false } }, levelErrors: { output: null, input: null }, bluetooth: {},
   ...p,
 });
 let sent: Command[] = [];
 let opened = 0;
 let activityOpened = 0;
-const a: Actions = { setLevel: async () => {}, send: async (c) => (sent.push(c), true), hide: () => {}, openSettings: () => {}, openWhatsNew: () => void (opened += 1), openActivity: () => void (activityOpened += 1), quit: () => {} };
+const a: Actions = { setLevel: async () => {}, btAction: async () => true, send: async (c) => (sent.push(c), true), hide: () => {}, openSettings: () => {}, openWhatsNew: () => void (opened += 1), openActivity: () => void (activityOpened += 1), quit: () => {} };
 const ui = (view: View | null, error: string | null = null) => <PanelView view={view} error={error} now={now} actions={a} />;
 
 const rowButton = (r: Element, name: string) =>

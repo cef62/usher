@@ -1,7 +1,7 @@
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import type { Role, Row } from "../types";
+import type { BtRow, Role, Row } from "../types";
 import type { Actions } from "./PanelView";
 import { DeviceRow } from "./DeviceRow";
 import { dragToOrder, rowIntent, stepOrder } from "./logic";
@@ -10,9 +10,9 @@ import { movedText } from "./text";
 // usher's own live region speaks; dnd-kit's would read raw device keys
 const quiet = { onDragStart: () => undefined, onDragMove: () => undefined, onDragOver: () => undefined, onDragEnd: () => undefined, onDragCancel: () => undefined };
 
-type Props = { role: Role; rows: Row[]; now: number; send: Actions["send"] };
+type Props = { role: Role; rows: Row[]; now: number; send: Actions["send"]; bluetooth: Record<string, BtRow>; btAction: Actions["btAction"] };
 
-export function RoleList({ role, rows, now, send }: Props) {
+export function RoleList({ role, rows, now, send, bluetooth, btAction }: Props) {
   // optimistic order, valid only for the `rows` it was made from (Decision 11)
   const [local, setLocal] = useState<{ base: Row[]; keys: string[] } | null>(null);
   const [focusKey, setFocusKey] = useState<string | null>(null);
@@ -73,12 +73,13 @@ export function RoleList({ role, rows, now, send }: Props) {
           <ol ref={root} data-role={role} className="list">
             {shown.map((r, i) => (
               <DeviceRow
-                key={r.key} row={r} index={i} count={keys.length} now={now}
+                key={r.key} row={r} bt={bluetooth[r.key] ?? null} index={i} count={keys.length} now={now}
                 first={r.rank === 1} last={r.rank === keys.length} tabIndex={r.key === tab ? 0 : -1}
                 onFocus={() => setFocusKey(r.key)} onKeyDown={onKey(r.key)}
                 onPromote={() => void send({ kind: "promote", args: { role, key: r.key } })}
                 onMove={(d) => { const o = stepOrder(keys, r.key, d); if (o) reorder(o, r.key); }}
                 onNeverUse={() => void send({ kind: "setNeverUse", args: { role, key: r.key, on: !r.neverUse } })}
+                onBt={(action) => void btAction(action, r.key)}
                 onForget={() => void send({ kind: "forget", args: { key: r.key } })}
               />
             ))}

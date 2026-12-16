@@ -1,11 +1,12 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import type { Row } from "../types";
-import { lastSeen, rowLabel } from "./text";
+import type { BtAction, BtRow, Row } from "../types";
+import { batteryText, busyText, lastSeen, rowLabel } from "./text";
 
 export type RowProps = {
   row: Row;
+  bt: BtRow | null;
   index: number;
   count: number;
   now: number;
@@ -18,10 +19,13 @@ export type RowProps = {
   onMove: (delta: -1 | 1) => void;
   onNeverUse: () => void;
   onForget: () => void;
+  onBt: (action: BtAction) => void;
 };
 
 export function DeviceRow(p: RowProps) {
-  const { row } = p;
+  const { row, bt } = p;
+  const battery = bt?.battery ? batteryText(bt.battery) : null;
+  const busy = busyText(bt);
   const ranked = row.rank !== null;
   const s = useSortable({ id: row.key, disabled: !ranked });
   const [menu, setMenu] = useState(false);
@@ -35,14 +39,16 @@ export function DeviceRow(p: RowProps) {
         <span ref={s.setActivatorNodeRef} className="handle" aria-hidden="true" {...(ranked ? s.listeners : {})}>{row.rank ?? ""}</span>
         <button
           type="button" className="row-main" tabIndex={p.tabIndex}
-          aria-label={rowLabel(row, p.count, p.now)} aria-disabled={ranked ? undefined : true}
+          aria-label={rowLabel(row, p.count, p.now, bt)} aria-disabled={ranked ? undefined : true}
           onFocus={p.onFocus} onKeyDown={p.onKeyDown} onClick={ranked ? p.onPromote : undefined}
         >
           <span className="dot" aria-hidden="true">{row.connected ? "●" : "○"}</span>
           <span className={row.neverUse ? "row-name struck" : "row-name"} title={row.name}>{row.name}</span>
           {row.active && <span className="badge">active</span>}
           {row.neverUse && <span className="badge">never use</span>}
-          {!row.connected && row.lastSeen !== null && <span className="seen">{lastSeen(row.lastSeen, p.now)}</span>}
+          {battery && <span className={battery.low ? "badge low" : "badge"}>{battery.text}</span>}
+          {busy && <span className="seen">{busy}</span>}
+          {!busy && !row.connected && row.lastSeen !== null && <span className="seen">{lastSeen(row.lastSeen, p.now)}</span>}
         </button>
         {ranked && (
           <button
@@ -52,6 +58,7 @@ export function DeviceRow(p: RowProps) {
           >…</button>
         )}
       </div>
+      {bt?.error && <p role="alert" className="error">{bt.error}</p>}
       {menu && (
         <RowMenu
           p={p} moreRef={moreRef} close={() => setMenu(false)}
@@ -84,6 +91,9 @@ function RowMenu(a: { p: RowProps; moreRef: React.RefObject<HTMLButtonElement | 
   };
   return (
     <div ref={ref} role="menu" className="menu" onKeyDown={key} onMouseDown={(e) => e.preventDefault()} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) a.close(); }}>
+      {p.bt?.action && !p.bt.busy && (
+        <Item text={p.bt.action === "connect" ? "Connect" : "Disconnect"} run={done(() => p.onBt(p.bt!.action!))} />
+      )}
       <Item text="Move up" off={p.first} run={done(() => p.onMove(-1))} />
       <Item text="Move down" off={p.last} run={done(() => p.onMove(1))} />
       <Item text={p.row.neverUse ? "Use" : "Never use"} run={done(p.onNeverUse)} />

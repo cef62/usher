@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { panelApi } from "../api";
-import type { Command, View } from "../types";
+import type { View } from "../types";
 import { PanelView, type Actions } from "./PanelView";
 import { fitHeight } from "./logic";
 
-const send = (setError: (e: string | null) => void) => async (cmd: Command) => {
+const shows = (setError: (e: string | null) => void) => async (call: Promise<void>) => {
   try {
-    await panelApi.run(cmd);
+    await call;
     setError(null);
     return true;
   } catch (e) {
@@ -58,7 +58,8 @@ export function Panel() {
   }, []);
 
   const actions: Actions = {
-    send: send(setError),
+    send: (cmd) => shows(setError)(panelApi.run(cmd)),
+    btAction: (action, key) => shows(setError)(panelApi.btAction(action, key)),
     setLevel: (req) => panelApi.setLevel(req).catch(() => {}),
     hide: () => void panelApi.hide(),
     openSettings: () => void panelApi.openSettings(),

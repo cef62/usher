@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Row } from "../types";
-import { lastSeen, movedText, pausedText, rowLabel } from "./text";
+import { batteryText, lastSeen, movedText, pausedText, rowLabel } from "./text";
 
 const H = 3_600_000;
 const now = 10 * 24 * H;
@@ -25,4 +25,18 @@ test("row labels read rank, state and flags", () => {
   expect(rowLabel(row({ name: "BlackHole 2ch", rank: 4, neverUse: true }), 4, now)).toBe("BlackHole 2ch, 4 of 4, never use");
   expect(rowLabel(row({ name: "Hidden", rank: null, active: true }), 4, now)).toBe("Hidden, not ranked, active");
   expect(movedText("AirPods", 2, 4)).toBe("Moved AirPods to position 2 of 4.");
+});
+test("battery text", () => {
+  const none = { main: null, left: null, right: null, case: null };
+  expect(batteryText({ ...none, main: 80 })).toEqual({ text: "80%", low: false });
+  expect(batteryText({ ...none, left: 80, right: 75, case: 40 })).toEqual({ text: "L 80 · R 75 · case 40", low: false });
+  expect(batteryText({ ...none, left: 15 })).toEqual({ text: "L 15", low: true });
+  expect(batteryText({ ...none, main: 20 })?.low).toBe(true);
+  expect(batteryText({ ...none, main: 0 })).toEqual({ text: "0%", low: true });
+  expect(batteryText({ ...none, main: 5, left: 80 })).toEqual({ text: "L 80", low: false });
+  expect(batteryText(none)).toBeNull();
+});
+test("a row label reads the battery and a running action", () => {
+  const bt = { battery: { main: 80, left: null, right: null, case: null }, action: null, busy: "disconnect" as const, error: null };
+  expect(rowLabel(row({ name: "QC35" }), 2, now, bt)).toBe("QC35, 1 of 2, battery 80%, Disconnecting…");
 });

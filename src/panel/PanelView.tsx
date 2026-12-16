@@ -1,9 +1,9 @@
-import type { Command, LevelRequest, View } from "../types";
+import type { BtAction, Command, LevelRequest, View } from "../types";
 import { LevelStrip } from "./LevelStrip";
 import { RoleList } from "./RoleList";
 import { READ_ONLY, pausedText } from "./text";
 
-export type Actions = { send(cmd: Command): Promise<boolean>; setLevel(req: LevelRequest): Promise<void>; hide(): void; openSettings(): void; openWhatsNew(): void; openActivity(): void; quit(): void };
+export type Actions = { send(cmd: Command): Promise<boolean>; setLevel(req: LevelRequest): Promise<void>; btAction(action: BtAction, key: string): Promise<boolean>; hide(): void; openSettings(): void; openWhatsNew(): void; openActivity(): void; quit(): void };
 type Props = { view: View | null; error: string | null; now: number; actions: Actions; shown?: number };
 
 // React's types lack the `switch` attribute
@@ -43,7 +43,7 @@ export function PanelView({ view, error, now, actions, shown = 0 }: Props) {
       {(["output", "input"] as const).map((role) => (
         <section key={role}>
           <h2>{role === "output" ? "Output" : "Input"}</h2>
-          {view[role].length === 0 ? <p className="empty">No {role} devices yet.</p> : <RoleList role={role} rows={view[role]} now={now} send={actions.send} />}
+          {view[role].length === 0 ? <p className="empty">No {role} devices yet.</p> : <RoleList role={role} rows={view[role]} now={now} send={actions.send} bluetooth={view.bluetooth} btAction={actions.btAction} />}
         </section>
       ))}
       {errors.map((e, i) => <p key={i} role="alert" className="error">{e}</p>)}
