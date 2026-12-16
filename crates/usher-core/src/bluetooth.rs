@@ -122,9 +122,12 @@ impl Source {
             return None;
         }
         let percent = || {
-            let scaled = int("Current Capacity")?.checked_mul(100)?;
-            let level = scaled.checked_div(int("Max Capacity")?)?;
-            u8::try_from(level).ok().filter(|l| *l <= 100)
+            let (level, max) = (int("Current Capacity")?, int("Max Capacity")?);
+            // checked before the division, which would round -1/1000 and 1001/1000 into range
+            if max <= 0 || !(0..=max).contains(&level) {
+                return None;
+            }
+            u8::try_from(level.checked_mul(100)? / max).ok()
         };
         Some(Source {
             vendor_id: int("Vendor ID")?.try_into().ok()?,
@@ -442,6 +445,17 @@ mod tests {
         assert_eq!(level(-1, 100), None);
         assert_eq!(level(50, 0), None);
         assert_eq!(level(i64::MAX, 100), None);
+    }
+
+    #[test]
+    fn capacity_out_of_bounds_is_not_rounded_into_range() {
+        for (level, max) in [(-1, 1000), (1001, 1000), (-10, -20), (0, 0)] {
+            let got = batteries(
+                vec![headset(1, true, None)],
+                &source("Buds", "Single", level, max),
+            );
+            assert_eq!(got[0], Battery::default(), "{level}/{max}");
+        }
     }
 
     #[test]
