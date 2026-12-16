@@ -24,7 +24,7 @@ Connect and Disconnect have one public route: IOBluetooth. Its `unsafe` stays in
 ## Decision
 
 1. **Report.** A poller thread runs both commands, each with a 5 s timeout. It polls when the panel opens, every
-   60 s while it is open, and 3 s and 15 s after a scan in which a headset came or went. The spec polls only when one
+   60 s while it is open, and 3 s and 15 s after a scan in which a headset came or went or after an attempt failed. The spec polls only when one
    appears; without the second case, a row would offer no Connect for up to 60 s after a Disconnect.
 2. **Battery match.** Vendor ID, product ID and name must all agree. Two connected devices with the same three
    values get no badge, and neither does a device with two sources for one part: no level beats a wrong one.

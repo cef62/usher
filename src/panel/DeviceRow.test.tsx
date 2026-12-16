@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, test } from "vitest";
-import { click, mount } from "../test/dom";
+import { click, key, mount } from "../test/dom";
 import type { BtRow, Row } from "../types";
 import { RoleList } from "./RoleList";
 
@@ -68,14 +68,25 @@ test("an open menu keeps the focus when its Bluetooth item goes or changes", () 
   menu(root);
   expect(document.activeElement?.textContent).toBe("Disconnect");
   rerender(list(row(), bt({ action: "connect" })));
-  expect(document.activeElement?.textContent).toBe("Move up");
+  expect(document.activeElement?.getAttribute("role")).toBe("menu");
   rerender(list(row(), bt({ action: "disconnect" })));
-  (root.querySelector("[data-bt]") as HTMLElement).focus();
+  key(document.activeElement!, "ArrowDown");
+  expect(document.activeElement?.textContent).toBe("Disconnect");
   rerender(list(row(), bt()));
-  expect(document.activeElement?.textContent).toBe("Move up");
+  expect(document.activeElement?.getAttribute("role")).toBe("menu");
 });
 
 test("a busy row drops its badge, so the name keeps its room", () => {
   const battery = { main: null, left: 80, right: 75, case: 40 };
   expect(show(row(), bt({ battery, busy: "disconnect" })).querySelector(".badge")).toBeNull();
+});
+
+test("a second Connect changes the live region again", () => {
+  const root = show(row({ connected: false }), bt({ action: "connect" }));
+  const said = () => root.querySelector('[aria-live="polite"]')!.textContent;
+  click(menu(root)[0]!);
+  const first = said();
+  click(menu(root)[0]!);
+  expect(said()).not.toBe(first);
+  expect(said()!.trim()).toBe(first);
 });

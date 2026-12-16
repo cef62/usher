@@ -48,6 +48,8 @@ export function RoleList({ role, rows, now, send, bluetooth, btAction }: Props) 
     setSaid(movedText(name, order.indexOf(moved) + 1, order.length));
     void send({ kind: "reorder", args: { role, order } }).then((ok) => ok || setLocal(null));
   };
+  // a live region only speaks when its text changes: a retry needs a different string
+  const sayAgain = (text: string) => setSaid((was) => (was === text ? `${text}\u00a0` : text));
   const onDragEnd = (e: DragEndEvent) => {
     const order = dragToOrder(keysRef.current, String(e.active.id), e.over ? String(e.over.id) : null);
     if (order) reorder(order, String(e.active.id));
@@ -79,7 +81,7 @@ export function RoleList({ role, rows, now, send, bluetooth, btAction }: Props) 
                 onPromote={() => void send({ kind: "promote", args: { role, key: r.key } })}
                 onMove={(d) => { const o = stepOrder(keys, r.key, d); if (o) reorder(o, r.key); }}
                 onNeverUse={() => void send({ kind: "setNeverUse", args: { role, key: r.key, on: !r.neverUse } })}
-                onBt={(action) => { setSaid(`${action === "connect" ? "Connecting" : "Disconnecting"} ${r.name}…`); void btAction(action, r.key); }}
+                onBt={(action) => { sayAgain(`${action === "connect" ? "Connecting" : "Disconnecting"} ${r.name}…`); void btAction(action, r.key); }}
                 onForget={() => void send({ kind: "forget", args: { key: r.key } })}
               />
             ))}
