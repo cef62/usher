@@ -5,8 +5,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use usher_core::{
-    Command, DeviceKey, DeviceSnapshot, Entry, Level, LevelRequest, PausedReason, PerRole, Role,
-    Snapshot, State, Timestamp, Transport, from_json, to_json,
+    BtAction, BtAddress, Command, DeviceKey, DeviceSnapshot, Entry, Level, LevelRequest,
+    PausedReason, PerRole, Role, Snapshot, State, Timestamp, Transport, from_json, to_json,
 };
 use usher_coreaudio::{AudioError, AudioSystem, Notify, Scan};
 use usher_lib::engine::{Clock, Engine, Event, PanelView, Refusal, Shell};
@@ -193,6 +193,8 @@ pub enum Call {
     Debug(bool),
     Activity(Entry),
     Notice(String),
+    Link(BtAddress, BtAction, u32),
+    HeadsetsChanged,
 }
 
 #[derive(Clone, Default)]
@@ -223,6 +225,30 @@ impl Recorder {
             .collect()
     }
 
+    pub fn last_view(&self) -> Option<PanelView> {
+        self.calls().into_iter().rev().find_map(|c| match c {
+            Call::View(v) => Some(v),
+            _ => None,
+        })
+    }
+
+    pub fn links(&self) -> Vec<(BtAddress, BtAction, u32)> {
+        self.calls()
+            .into_iter()
+            .filter_map(|c| match c {
+                Call::Link(a, b, n) => Some((a, b, n)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    pub fn headset_changes(&self) -> usize {
+        self.calls()
+            .iter()
+            .filter(|c| **c == Call::HeadsetsChanged)
+            .count()
+    }
+
     pub fn last_paused(&self) -> Option<PausedReason> {
         self.calls().into_iter().rev().find_map(|c| match c {
             Call::Paused(p) => Some(p),
@@ -249,6 +275,13 @@ impl Shell for Recorder {
     }
     fn notice(&self, body: &str) {
         self.0.lock().unwrap().push(Call::Notice(body.into()));
+    }
+    fn bt_link(&self, address: &BtAddress, action: BtAction, attempt: u32) {
+        let call = Call::Link(address.clone(), action, attempt);
+        self.0.lock().unwrap().push(call);
+    }
+    fn bt_changed(&self) {
+        self.0.lock().unwrap().push(Call::HeadsetsChanged);
     }
 }
 

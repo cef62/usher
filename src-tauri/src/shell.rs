@@ -5,10 +5,10 @@ use std::sync::Mutex;
 use std::sync::mpsc::Receiver;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use log::{error, info, warn};
+use log::{debug, error, info, warn};
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_notification::{NotificationExt, PermissionState};
-use usher_core::{Entry, PausedReason, Timestamp};
+use usher_core::{BtAction, BtAddress, Entry, PausedReason, Timestamp};
 use usher_coreaudio::{CoreAudioSystem, Notify};
 
 use crate::activity::{ActivityLog, LABEL};
@@ -100,6 +100,14 @@ impl Shell for TauriShell {
     fn notice(&self, body: &str) {
         show(self.0.clone(), body.into());
     }
+
+    fn bt_link(&self, address: &BtAddress, action: BtAction, attempt: u32) {
+        debug!("{action:?} {} (attempt {attempt})", address.redacted());
+    }
+
+    fn bt_changed(&self) {
+        debug!("bluetooth headsets changed");
+    }
 }
 
 fn wall_ms() -> u64 {
@@ -175,6 +183,7 @@ mod tests {
             errors: PerRole::default(),
             levels: PerRole::default(),
             level_errors: PerRole::default(),
+            bluetooth: Default::default(),
             read_only: false,
             update: None,
         }

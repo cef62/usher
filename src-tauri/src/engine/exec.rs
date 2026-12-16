@@ -57,6 +57,7 @@ impl<A: AudioSystem, S: Shell> Engine<A, S> {
         }
         self.snap = Some(snap);
         self.sync_levels();
+        self.sync_bluetooth();
         self.emit();
     }
 

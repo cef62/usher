@@ -3,24 +3,27 @@
 //! every entry point takes `now`, so tests drive time by hand.
 
 mod activity;
+mod bluetooth;
 mod command;
 mod exec;
 mod level;
 mod rebind;
 mod thread;
+mod view;
 
+pub use bluetooth::{BT_WINDOW, LinkFailure};
 pub use command::{Refusal, Reply};
 pub use rebind::retry_delay;
 pub use thread::{EngineHandle, REQUEST_TIMEOUT, run};
+pub use view::{Clock, PanelView};
 
 use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
 
 use log::debug;
-use serde::Serialize;
 use usher_core::{
-    Command, Diagnostics, Entry, Level, LevelRequest, NoticeGate, PanelState, PausedReason,
-    PerRole, Runtime, Snapshot, State, Timestamp, Trigger, panel_state,
+    BtAction, BtAddress, BtReport, BtRequest, Command, Diagnostics, Entry, LevelRequest,
+    NoticeGate, PausedReason, PerRole, Runtime, Snapshot, State, Trigger,
 };
 use usher_coreaudio::{AudioEvent, AudioSystem, Notify};
 
@@ -37,6 +40,11 @@ pub enum Event {
     Diagnostics(Sender<Diagnostics>),
     /// A volume or mute write for a role's active device.
     Level(LevelRequest, Option<Reply>),
+    /// A finished poll; `None` when it failed.
+    Bluetooth(Option<BtReport>),
+    BtAction(BtRequest, Option<Reply>),
+    /// The IOBluetooth call of this attempt failed.
+    BtFailed(BtAddress, u32, LinkFailure),
     Quit(Sender<()>),
 }
 
@@ -53,33 +61,10 @@ pub trait Shell {
     fn debug_changed(&self, on: bool);
     fn activity(&self, entry: &Entry);
     fn notice(&self, body: &str);
-}
-
-#[derive(Serialize, Clone, PartialEq, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct PanelView {
-    #[serde(flatten)]
-    pub panel: PanelState,
-    pub errors: PerRole<Option<String>>,
-    /// Live volume and mute of each role's active device; `None` when the read failed.
-    pub levels: PerRole<Option<Level>>,
-    pub level_errors: PerRole<Option<String>>,
-    /// The state file is from a newer usher: changes are not saved.
-    pub read_only: bool,
-    /// The version waiting to install; set by the shell on publish, never by the engine.
-    pub update: Option<String>,
-}
-
-pub struct Clock {
-    pub start: Instant,
-    pub wall_at_start: Timestamp,
-}
-
-impl Clock {
-    pub fn wall(&self, now: Instant) -> Timestamp {
-        let ms = now.saturating_duration_since(self.start).as_millis();
-        Timestamp(self.wall_at_start.0.saturating_add(ms as u64))
-    }
+    /// Starts the blocking call off the engine thread; a failure comes back as `Event::BtFailed`.
+    fn bt_link(&self, address: &BtAddress, action: BtAction, attempt: u32);
+    /// A headset came or went in a scan: the report is stale.
+    fn bt_changed(&self);
 }
 
 pub struct Engine<A: AudioSystem, S: Shell> {
@@ -94,6 +79,7 @@ pub struct Engine<A: AudioSystem, S: Shell> {
     seed_pending: bool,
     errors: PerRole<Option<String>>,
     levels: level::Levels,
+    bluetooth: bluetooth::Bluetooth,
     reconcile_due: Option<Instant>,
     /// What woke the pending reconcile (merged); kept through a USB deferral and a scan retry.
     trigger: Option<Trigger>,
@@ -133,6 +119,7 @@ impl<A: AudioSystem, S: Shell> Engine<A, S> {
             seed_pending,
             errors: PerRole::default(),
             levels: level::Levels::default(),
+            bluetooth: bluetooth::Bluetooth::default(),
             reconcile_due: None,
             trigger: Some(Trigger::Launch),
             notices: NoticeGate::default(),
@@ -173,6 +160,14 @@ impl<A: AudioSystem, S: Shell> Engine<A, S> {
                     let _ = tx.send(r);
                 }
             }
+            Event::Bluetooth(report) => self.on_bt_report(report),
+            Event::BtAction(req, reply) => {
+                let r = self.on_bt_action(&req, now);
+                if let Some(tx) = reply {
+                    let _ = tx.send(r);
+                }
+            }
+            Event::BtFailed(address, attempt, why) => self.on_bt_failed(&address, attempt, &why),
             Event::Diagnostics(tx) => {
                 let _ = tx.send(self.diagnostics());
             }
@@ -204,6 +199,7 @@ impl<A: AudioSystem, S: Shell> Engine<A, S> {
             self.usb_rechecked = true;
             self.reconcile_or_retry(now);
         }
+        self.tick_bluetooth(now);
         self.store.save_if_due(&self.state, now);
     }
 
@@ -212,6 +208,7 @@ impl<A: AudioSystem, S: Shell> Engine<A, S> {
             self.reconcile_due,
             self.usb_due,
             self.rebind_due,
+            self.bluetooth.next_due(),
             self.store.due(),
         ]
         .into_iter()
@@ -225,28 +222,6 @@ impl<A: AudioSystem, S: Shell> Engine<A, S> {
 
     pub fn saves(&self) -> u32 {
         self.store.saves()
-    }
-
-    pub fn view(&self) -> PanelView {
-        let empty;
-        let snap = match &self.snap {
-            Some(s) => s,
-            None => {
-                empty = Snapshot {
-                    devices: Vec::new(),
-                    current: PerRole::default(),
-                };
-                &empty
-            }
-        };
-        PanelView {
-            panel: panel_state(&self.state, snap),
-            errors: self.errors.clone(),
-            levels: self.levels.levels(),
-            level_errors: self.levels.errors(),
-            read_only: !self.store.writable(),
-            update: None,
-        }
     }
 
     fn emit(&self) {

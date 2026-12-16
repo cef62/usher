@@ -243,6 +243,7 @@ mod tests {
             errors: PerRole::default(),
             levels: PerRole::default(),
             level_errors: PerRole::default(),
+            bluetooth: Default::default(),
             read_only: false,
             update: None,
         }

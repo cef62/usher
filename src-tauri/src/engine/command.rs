@@ -21,6 +21,8 @@ pub enum Refusal {
     NoAnswer,
     /// The request named a device that is no longer the default.
     Stale,
+    /// No address, no report, or the action is not on offer for the row right now.
+    NoBluetooth,
 }
 
 impl fmt::Display for Refusal {
@@ -36,6 +38,9 @@ impl fmt::Display for Refusal {
             Refusal::Gone => f.write_str("usher's audio engine stopped; quit and reopen usher"),
             Refusal::NoAnswer => f.write_str("usher did not answer in time; try again"),
             Refusal::Stale => f.write_str("the active device changed; try again"),
+            Refusal::NoBluetooth => {
+                f.write_str("Bluetooth is not available for this device right now")
+            }
         }
     }
 }
