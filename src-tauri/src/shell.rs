@@ -8,13 +8,13 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use log::{error, info, warn};
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_notification::{NotificationExt, PermissionState};
-use usher_core::{Entry, PausedReason, Timestamp};
+use usher_core::{BtAction, BtAddress, Entry, PausedReason, Timestamp};
 use usher_coreaudio::{CoreAudioSystem, Notify};
 
 use crate::activity::{ActivityLog, LABEL};
-use crate::engine::{Clock, Engine, Event, PanelView, Shell, run};
+use crate::engine::{Clock, Engine, EngineHandle, Event, PanelView, Shell, run};
 use crate::store::Store;
-use crate::{logging, tray};
+use crate::{bluetooth, logging, tray};
 
 /// The engine's last view, for a window that opens after the event (`get_view`, `get_settings`).
 pub struct LastView(pub Mutex<Option<PanelView>>);
@@ -100,6 +100,15 @@ impl Shell for TauriShell {
     fn notice(&self, body: &str) {
         show(self.0.clone(), body.into());
     }
+
+    fn bt_link(&self, address: &BtAddress, action: BtAction, attempt: u32) {
+        let engine = self.0.state::<EngineHandle>().inner().clone();
+        bluetooth::start_link(engine, address.clone(), action, attempt);
+    }
+
+    fn bt_changed(&self) {
+        bluetooth::signal(&self.0, bluetooth::Signal::HeadsetsChanged);
+    }
 }
 
 fn wall_ms() -> u64 {
@@ -175,6 +184,7 @@ mod tests {
             errors: PerRole::default(),
             levels: PerRole::default(),
             level_errors: PerRole::default(),
+            bluetooth: Default::default(),
             read_only: false,
             update: None,
         }

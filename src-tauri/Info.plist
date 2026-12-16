@@ -5,5 +5,8 @@
 	<!-- LaunchServices starts usher as an agent app; lib.rs sets the same Accessory policy before tao finishes launching -->
 	<key>LSUIElement</key>
 	<true/>
+	<!-- without it macOS aborts usher at the first IOBluetooth call -->
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>usher connects and disconnects your Bluetooth headsets when you ask it to.</string>
 </dict>
 </plist>

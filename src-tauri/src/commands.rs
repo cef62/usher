@@ -3,15 +3,16 @@
 use log::info;
 use tauri::ipc::Invoke;
 use tauri::{AppHandle, Runtime, State};
-use usher_core::{Command, LevelRequest};
+use usher_core::{BtRequest, Command, LevelRequest};
 
-use crate::engine::{EngineHandle, PanelView, REQUEST_TIMEOUT};
+use crate::engine::{EngineHandle, PanelView, REQUEST_TIMEOUT, Refusal};
 use crate::{activity, panel, settings, shell::LastView, whatsnew};
 
 pub const PANEL_COMMANDS: &[&str] = &[
     "get_view",
     "run_command",
     "set_level",
+    "bt_action",
     "hide_panel",
     "open_settings",
     "open_whatsnew",
@@ -61,12 +62,19 @@ pub fn with_window_guard<R: Runtime>(
 }
 
 /// Waits up to `REQUEST_TIMEOUT` for the engine, off the main thread.
-pub async fn request(engine: &EngineHandle, cmd: Command) -> Result<(), String> {
+async fn ask(
+    engine: &EngineHandle,
+    f: impl FnOnce(&EngineHandle) -> Result<(), Refusal> + Send + 'static,
+) -> Result<(), String> {
     let engine = engine.clone();
-    tauri::async_runtime::spawn_blocking(move || engine.request(cmd, REQUEST_TIMEOUT))
+    tauri::async_runtime::spawn_blocking(move || f(&engine))
         .await
         .map_err(|e| format!("usher could not run the command ({e})"))?
         .map_err(|r| r.to_string())
+}
+
+pub async fn request(engine: &EngineHandle, cmd: Command) -> Result<(), String> {
+    ask(engine, |e| e.request(cmd, REQUEST_TIMEOUT)).await
 }
 
 #[tauri::command]
@@ -84,11 +92,12 @@ pub async fn set_level(engine: State<'_, EngineHandle>, req: LevelRequest) -> Re
     if !req.valid() {
         return Err("invalid volume".into());
     }
-    let engine = engine.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || engine.level(req, REQUEST_TIMEOUT))
-        .await
-        .map_err(|e| format!("usher could not run the command ({e})"))?
-        .map_err(|r| r.to_string())
+    ask(&engine, |e| e.level(req, REQUEST_TIMEOUT)).await
+}
+
+#[tauri::command]
+pub async fn bt_action(engine: State<'_, EngineHandle>, req: BtRequest) -> Result<(), String> {
+    ask(&engine, |e| e.bt_action(req, REQUEST_TIMEOUT)).await
 }
 
 #[tauri::command]
@@ -139,9 +148,12 @@ mod tests {
         assert!(!allowed("panel", "whatsnew_install") && !allowed("", "quit"));
         assert!(!allowed("panel", "close_window") && allowed("whatsnew", "close_window"));
         assert!(!allowed("panel", "plugin:log|log"));
-        assert!(allowed("panel", "set_level"));
+        assert!(allowed("panel", "set_level") && allowed("panel", "bt_action"));
         for other in ["settings", "whatsnew", "activity", ""] {
-            assert!(!allowed(other, "set_level"), "{other}");
+            assert!(
+                !allowed(other, "set_level") && !allowed(other, "bt_action"),
+                "{other}"
+            );
         }
     }
 }

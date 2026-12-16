@@ -7,6 +7,7 @@
   --sep: rgba(0, 0, 0, 0.12);
   --accent: #0a84ff;
   --danger: #d70015;
+  --warn: #b25000;
   --row-h: 28px;
 }
 @media (prefers-color-scheme: dark) {
@@ -17,6 +18,7 @@
     --bg-hover: rgba(255, 255, 255, 0.1);
     --sep: rgba(255, 255, 255, 0.14);
     --danger: #ff6961;
+    --warn: #ffb340;
   }
 }
 * { box-sizing: border-box; }
@@ -52,9 +54,12 @@ h2 { margin: 10px 8px 2px; font-size: 11px; font-weight: 600; color: var(--fg-di
 .row-name { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-name.struck { text-decoration: line-through; }
 .badge { padding: 0 6px; border-radius: 8px; background: var(--bg-hover); color: var(--fg-dim); font-size: 11px; white-space: nowrap; }
+.badge.low { color: var(--warn); }
 .seen { margin-left: auto; color: var(--fg-dim); font-size: 11px; white-space: nowrap; }
 .more { width: 26px; height: var(--row-h); color: var(--fg-dim); opacity: 0; }
 .row-line:hover .more, .more:focus-visible, .more[aria-expanded="true"] { opacity: 1; }
+
+.row .error { margin: 0 8px 6px 28px; }
 
 .menu { margin: 2px 4px 4px 28px; padding: 4px; border-radius: 8px; background: Canvas; border: 1px solid var(--sep); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25); }
 .menu button { display: block; width: 100%; padding: 4px 8px; text-align: left; border-radius: 4px; }

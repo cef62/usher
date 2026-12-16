@@ -19,6 +19,12 @@
     row('mbpmic', 'MacBook Pro Microphone', 3),
     row('airpods', 'AirPods Pro', 4, { connected: paused, lastSeen: paused ? null : ago(2 * D), canForget: !paused }),
   ];
+  const bt = (o) => ({ battery: null, action: null, busy: null, error: null, ...o });
+  const bluetooth = {
+    airpods: paused
+      ? bt({ battery: { main: null, left: 80, right: 75, case: 40 }, action: 'disconnect' })
+      : bt({ action: 'connect' }),
+  };
   const view = {
     autoSwitch: !paused,
     debug: false,
@@ -26,6 +32,7 @@
     output, input, errors: { output: null, input: null }, readOnly: false,
     levels: { output: { volume: 0.69, muted: false }, input: { volume: 0.45, muted: true } },
     levelErrors: { output: null, input: null },
+    bluetooth,
     update: paused ? '0.1.3' : null,
     notifySwitches: true,
   };

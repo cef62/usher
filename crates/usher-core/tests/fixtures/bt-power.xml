@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Current Capacity</key>
+	<integer>54</integer>
+	<key>Is Present</key>
+	<true/>
+	<key>Max Capacity</key>
+	<integer>100</integer>
+	<key>Name</key>
+	<string>InternalBattery-0</string>
+	<key>Power Source ID</key>
+	<integer>1</integer>
+	<key>Transport Type</key>
+	<string>Internal</string>
+	<key>Type</key>
+	<string>InternalBattery</string>
+</dict>
+</plist>
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Accessory Category</key>
+	<string>Headphone</string>
+	<key>Accessory Identifier</key>
+	<string>00000000-0000-0000-0000-000000000002</string>
+	<key>Current Capacity</key>
+	<integer>80</integer>
+	<key>Is Charging</key>
+	<false/>
+	<key>Is Present</key>
+	<true/>
+	<key>Max Capacity</key>
+	<integer>100</integer>
+	<key>Name</key>
+	<string>QC35</string>
+	<key>Part Identifier</key>
+	<string>Single</string>
+	<key>Power Source ID</key>
+	<integer>2</integer>
+	<key>Product ID</key>
+	<integer>16396</integer>
+	<key>Transport Type</key>
+	<string>Bluetooth</string>
+	<key>Type</key>
+	<string>Accessory Source</string>
+	<key>Vendor ID</key>
+	<integer>158</integer>
+</dict>
+</plist>
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Accessory Category</key>
+	<string>Headset</string>
+	<key>Accessory Identifier</key>
+	<string>00000000-0000-0000-0000-000000000003</string>
+	<key>Current Capacity</key>
+	<integer>92</integer>
+	<key>Is Charging</key>
+	<false/>
+	<key>Is Present</key>
+	<true/>
+	<key>Max Capacity</key>
+	<integer>100</integer>
+	<key>Name</key>
+	<string>Pixel Buds Pro</string>
+	<key>Part Identifier</key>
+	<string>Single</string>
+	<key>Power Source ID</key>
+	<integer>3</integer>
+	<key>Product ID</key>
+	<integer>12292</integer>
+	<key>Transport Type</key>
+	<string>Bluetooth</string>
+	<key>Type</key>
+	<string>Accessory Source</string>
+	<key>Vendor ID</key>
+	<integer>224</integer>
+</dict>
+</plist>

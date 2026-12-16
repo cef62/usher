@@ -11,6 +11,7 @@
 #![forbid(unsafe_code)]
 
 mod activity;
+mod bluetooth;
 mod commands;
 mod desired;
 mod diagnostics;
@@ -26,6 +27,7 @@ mod remember;
 mod seed;
 mod state;
 pub use activity::*;
+pub use bluetooth::*;
 pub use commands::*;
 pub use desired::*;
 pub use diagnostics::*;
