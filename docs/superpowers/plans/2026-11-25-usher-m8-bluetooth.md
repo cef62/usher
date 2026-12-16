@@ -24,6 +24,16 @@
 
 **Branch:** `feat/m8-bluetooth` from `main` at 92471ea. One PR.
 
+## Amendments after the entry gate (2026-12-16)
+
+`docs/audit/bluetooth-gate.md` has the evidence. Where older text in this plan disagrees, this section wins.
+
+- **Battery** comes from `pmset -g accps -xml`, not `system_profiler`. `system_profiler` gives paired and connected state only.
+- The poller runs both commands, each with the 5 s timeout. If `pmset` fails, the report goes out with empty batteries, so Connect and Disconnect stay. If `system_profiler` fails, the report is dropped.
+- **Threading:** `link` runs on a background thread.
+- **Denial** is read from `CBManager.authorization` after a failed call, not from the `IOReturn`.
+- **Attempt ids:** a failed connect returns after about 15.4 s, past the 10 s window, so a failure names its attempt.
+
 ## Global Constraints
 
 - **Size limits:**
@@ -167,7 +177,7 @@ Tasks 2 to 6 start only after the owner's results are in `docs/audit/bluetooth-g
   - the two redacted fixtures (Task 2);
   - the ruling on threading (Task 4's `TauriShell::bt_link`) and on detecting a denial (Task 4's `LinkError::Denied`).
 
-- [ ] **Step 1: Write the probe.** `bt_probe <mode>` writes every line to stdout and to `~/Library/Logs/usher-bt-probe.log`. Modes:
+- [x] **Step 1: Write the probe.** `bt_probe <mode>` writes every line to stdout and to `~/Library/Logs/usher-bt-probe.log`. Modes:
   - **`uids`:**
     - For each device in `CoreAudioSystem::new().scan()` with `Transport::Bluetooth`, print `<name>: uid shape ok|unexpected; address in system_profiler: yes|no`.
     - "yes" means the UID's 12 hex digits appear in the `system_profiler SPBluetoothDataType -json` text once both are normalised (drop `:` and `-`, lowercase).
@@ -177,10 +187,10 @@ Tasks 2 to 6 start only after the owner's results are in `docs/audit/bluetooth-g
     - Print the redacted address, the `IOReturn` in hex, the elapsed ms, and whether `isConnected` is true afterwards.
     - Then wait up to 15 s on the main thread with `std::thread::sleep`. The main thread must not run a run loop, so the probe proves the background path.
   - **`connect-main <address>`:** the same call made on the main thread, for comparison when the background path fails.
-- [ ] **Step 2: Write `bundle.sh`.** It builds the example in release mode and lays out `target/bt-probe/BtProbe.app` with an `Info.plist`: `LSUIElement` true, `CFBundleIdentifier` `com.cef62.usher.btprobe`, and the usage string from Global Constraints. With `--no-usage`, it leaves the usage string out. It then signs with `codesign -s - --force`.
+- [x] **Step 2: Write `bundle.sh`.** It builds the example in release mode and lays out `target/bt-probe/BtProbe.app` with an `Info.plist`: `LSUIElement` true, `CFBundleIdentifier` `com.cef62.usher.btprobe`, and the usage string from Global Constraints. With `--no-usage`, it leaves the usage string out. It then signs with `codesign -s - --force`.
   - Run it as `open -W --stdout /dev/stdout --stderr /dev/stderr target/bt-probe/BtProbe.app --args <mode> …`, so TCC treats it as an app, not as Terminal.
   - Verify: `bash scripts/bt-probe/bundle.sh && codesign -dv target/bt-probe/BtProbe.app` shows `Signature=adhoc`. Agents run `uids` only.
-- [ ] **Step 3: Stop for the owner.** Hand over one copyable block with these steps:
+- [x] **Step 3: Stop for the owner.** Hand over one copyable block with these steps:
   1. Connect AirPods, Pixel Buds Pro and QC35. Run `system_profiler SPBluetoothDataType -json > ~/Desktop/bt-connected.json`.
   2. Disconnect all three. Run `system_profiler SPBluetoothDataType -json > ~/Desktop/bt-idle.json`.
   3. With the AirPods and any LE Audio device connected, run the probe's `uids` mode and paste its output.
@@ -188,13 +198,13 @@ Tasks 2 to 6 start only after the owner's results are in `docs/audit/bluetooth-g
   5. Rebuild normally and run `connect`. Report the prompt, allow it, and paste the output. Run `disconnect` and paste the output.
   6. Deny once in System Settings › Privacy & Security › Bluetooth, run `connect`, and paste the `IOReturn`. Then allow again.
   7. Run `bundle.sh` again, which changes the code hash, then run `connect`. Report whether it prompts again.
-- [ ] **Step 4: Redact the captures into fixtures** with a scratchpad script that never prints a value.
+- [x] **Step 4: Redact the captures into fixtures** with a scratchpad script that never prints a value.
   - Replace every address with a made-up one, keeping the format and a consistent mapping. Use the `AA:BB:CC:00:00:0n` form (n = 1, 2, 3…).
   - Replace every `*serial*` value with `REDACTED`.
   - Replace `controller_address` and every vendor or product ID that identifies the Mac.
   - Strip the owner's name from device names (`<Name>'s AirPods Pro` → `AirPods Pro`).
   - Check: `grep -Eio '([0-9a-f]{2}[:-]){5}[0-9a-f]{2}' fixtures/*.json | sort -u` lists only made-up addresses.
-- [ ] **Step 5: Write `docs/audit/bluetooth-gate.md`.** Cover:
+- [x] **Step 5: Write `docs/audit/bluetooth-gate.md`.** Cover:
   - which brands report which battery keys;
   - the UID ↔ address result;
   - background versus main thread;
@@ -206,7 +216,7 @@ Tasks 2 to 6 start only after the owner's results are in `docs/audit/bluetooth-g
     - **Background thread works:** Task 4 runs `link` on `std::thread::spawn`.
     - **Main thread needed:** Task 4's `bt_link` dispatches with `AppHandle::run_on_main_thread`, using `openConnection:` with a delegate target (asynchronous, returns at once). The engine's 10 s window and scan-based success stay unchanged. ADR 0012 records the change.
     - **The UID ↔ address rule fails for a device class** (LE Audio, for example): `bt_rows` skips keys whose address is not in the report. That class gets no badge and no action, which ADR 0012 records.
-- [ ] **Step 6: Commit:** `chore: Bluetooth entry-gate probe, owner results and fixtures`
+- [x] **Step 6: Commit:** `chore: Bluetooth entry-gate probe, owner results and fixtures`
 
 ---
 
@@ -227,9 +237,15 @@ Tasks 2 to 6 start only after the owner's results are in `docs/audit/bluetooth-g
   - `#[derive(Serialize, Clone, Copy, PartialEq, Eq, Debug, Default)] #[serde(rename_all = "camelCase")] pub struct Battery { pub main: Option<u8>, pub left: Option<u8>, pub right: Option<u8>, pub case: Option<u8> }`. `Battery::is_empty()` is true when all four are `None`.
   - `#[derive(Clone, PartialEq, Debug)] pub struct BtDevice { pub address: BtAddress, pub name: String, pub connected: bool, pub battery: Battery }`.
   - `pub type BtReport = Vec<BtDevice>;`
+  - `BtDevice` also has `vendor_id: Option<u32>` and `product_id: Option<u32>`, from the `0x…` prefix of `device_vendorID` and `device_productID`.
+  - `pub fn add_batteries(report: &mut BtReport, pmset: &str)`:
+    - It splits the text after each `</plist>` and parses each part with the `plist` crate (already in `Cargo.lock`). A bad part is skipped.
+    - It uses only sources with `Transport Type` = `Bluetooth`, and matches connected devices on vendor ID, product ID and name, all three.
+    - `Part Identifier` `Single` fills `main`; `Left`, `Right` and `Case` fill their fields. The value is `Current Capacity` × 100 / `Max Capacity`; outside 0..=100 it is `None`.
+    - Two connected devices with the same three values get no battery. So do two sources for the same device and part.
   - `pub fn parse_report(json: &str) -> Result<BtReport, String>`:
     - It reads `SPBluetoothDataType[*].device_connected[*]{name: {...}}` (connected) and `device_not_connected` the same way (not connected).
-    - From each entry it reads `device_address` and the four keys `device_batteryLevel{Main,Left,Right,Case}`, as `"80%"` strings parsed to 0..=100. Anything else is `None`.
+    - From each entry it reads `device_address` and the two ids. `battery` starts empty.
     - An entry with no parseable address is skipped.
     - `Err` only when the JSON does not parse or `SPBluetoothDataType` is not an array.
   - `#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)] #[serde(rename_all = "camelCase")] pub enum BtAction { Connect, Disconnect }`.
@@ -252,13 +268,15 @@ Tasks 2 to 6 start only after the owner's results are in `docs/audit/bluetooth-g
 }
 #[test] fn the_connected_fixture_parses_every_headset() {
     let r = parse_report(include_str!("../tests/fixtures/bt-connected.json")).unwrap();
-    // exact names and battery values come from the redacted fixture (Task 1); assert all three are connected
-    // and that each brand Task 1 saw reporting battery has a non-empty Battery
+    // "QC35" and "Pixel Buds Pro" are connected; every other device is not; every battery is empty
 }
+#[test] fn the_power_fixture_fills_both_headsets() { /* add_batteries with bt-power.xml → QC35 main 80, Pixel Buds Pro main 92; the internal battery matches nothing */ }
+#[test] fn an_ambiguous_or_partial_match_gives_no_battery() { /* two connected twins → both empty; same ids but another name → empty; garbage text → report unchanged */ }
+#[test] fn buds_fill_left_right_and_case() { /* three sources with Part Identifier Left, Right, Case */ }
 #[test] fn the_idle_fixture_lists_paired_devices_as_not_connected() { /* every device has connected == false */ }
 #[test] fn odd_shapes_parse_without_panic() {
     assert_eq!(parse_report(r#"{"SPBluetoothDataType":[{}]}"#), Ok(vec![]));
-    let r = parse_report(r#"{"SPBluetoothDataType":[{"device_connected":[{"X":{"device_address":"AA-BB-CC-00-00-09","device_batteryLevelMain":"NaN","device_batteryLevelLeft":"105%"}},{"Y":{}}]}]}"#).unwrap();
+    let r = parse_report(r#"{"SPBluetoothDataType":[{"device_connected":[{"X":{"device_address":"AA-BB-CC-00-00-09","device_vendorID":"zz"}},{"Y":{}}]}]}"#).unwrap();
     assert_eq!((r.len(), r[0].battery), (1, Battery::default()));
     assert!(parse_report("{}").is_err() && parse_report("not json").is_err());
 }
@@ -292,14 +310,14 @@ Tasks 2 to 6 start only after the owner's results are in `docs/audit/bluetooth-g
 - Produces:
   - `Event::Bluetooth(Option<BtReport>)`: `None` means the poll failed, so the last report is dropped.
   - `Event::BtAction(BtRequest, Option<Reply>)`.
-  - `Event::BtFailed(BtAddress, LinkFailure)`, where `pub enum LinkFailure { Denied, Error(String) }` lives in `engine/bluetooth.rs` and is re-exported.
-  - The `Shell` trait gains `fn bt_link(&self, address: &BtAddress, action: BtAction);` and `fn bt_appeared(&self);`.
+  - `Event::BtFailed(BtAddress, u32, LinkFailure)`, where the `u32` is the attempt id and `pub enum LinkFailure { Denied, Error(String) }` lives in `engine/bluetooth.rs` and is re-exported.
+  - The `Shell` trait gains `fn bt_link(&self, address: &BtAddress, action: BtAction, attempt: u32);` and `fn bt_appeared(&self);`.
   - `PanelView` gains `pub bluetooth: BTreeMap<DeviceKey, BtRow>` (JSON `bluetooth`).
   - `Refusal::NoBluetooth`.
   - `EngineHandle::bt_action(req: BtRequest, timeout: Duration) -> Result<(), Refusal>`.
   - `pub const BT_WINDOW: Duration = Duration::from_secs(10);`
   - Fake `Recorder`: `links: Vec<(BtAddress, BtAction)>` and `appeared: u32`.
-- Engine state (`engine/bluetooth.rs`): `report: Option<BtReport>`, `pending: BTreeMap<BtAddress, (BtAction, Instant)>`, `errors: BTreeMap<BtAddress, String>`, `connected: BTreeSet<BtAddress>` (from the last scan).
+- Engine state (`engine/bluetooth.rs`): `report: Option<BtReport>`, `pending: BTreeMap<BtAddress, (BtAction, Instant, u32)>`, `attempts: u32` (counts up per action), `errors: BTreeMap<BtAddress, String>`, `connected: BTreeSet<BtAddress>` (from the last scan).
   - **`view`:** `bt_rows(...)` with every key whose address is pending overlaid with `busy`, and every key whose address has an error overlaid with `error`. Such keys are added even when absent from `bt_rows`, so long as `BtAddress::of_key` matches a row key.
   - **`on_bt_action`:**
     - Checks in this order: `NotReady`, `Rebinding`, address, already pending (`Ok`), action on offer in `bt_rows`, else `NoBluetooth`.
@@ -312,8 +330,8 @@ Tasks 2 to 6 start only after the owner's results are in `docs/audit/bluetooth-g
     - Emit only if something changed.
   - **`tick`:** each expired pending entry becomes an error. Connect gives `Couldn't connect <name>`, Disconnect gives `Couldn't disconnect <name>`. `<name>` comes from the record or the snapshot, as `name_of` does.
   - **`BtFailed`:**
-    - If the address is still pending, remove it and set the error: `Denied` gives the System Settings text, `Error(e)` gives `Couldn't connect <name>: <e>`.
-    - If not pending (it already timed out), ignore it at `debug`.
+    - If the address is still pending with the same attempt id, remove it and set the error: `Denied` gives the System Settings text, `Error(e)` gives `Couldn't connect <name>: <e>`.
+    - Otherwise (it timed out, or a newer attempt is pending), ignore it at `debug`.
 
 - [ ] **Step 1: Move `Clock`, `PanelView` and `view()` to `engine/view.rs`** with no behaviour change. Run `cargo test --workspace`; expect a pass. Commit: `refactor: engine view in its own module`.
 - [ ] **Step 2: Write the failing tests** (`src-tauri/tests/bluetooth.rs`, using the fake world plus a BT device helper `bt(addr_n, role)` that builds key `aa-bb-cc-00-00-0n:<role>` with `Transport::Bluetooth`):
@@ -328,6 +346,7 @@ Tasks 2 to 6 start only after the owner's results are in `docs/audit/bluetooth-g
 #[test] fn the_window_times_out_with_the_row_error() { /* tick at +10 s → error "Couldn't connect Pixel Buds Pro", busy None; next_due included the deadline */ }
 #[test] fn a_late_appearance_clears_the_timeout_error() {}
 #[test] fn a_failed_call_ends_the_window_at_once() { /* BtFailed(Error("e")) → "Couldn't connect Pixel Buds Pro: e"; BtFailed(Denied) → "Allow usher in System Settings › Privacy & Security › Bluetooth" */ }
+#[test] fn a_late_failure_does_not_end_a_newer_window() { /* connect, time out at +10 s, connect again, BtFailed(first attempt) → still busy; BtFailed(second attempt) → error */ }
 #[test] fn a_dropped_report_keeps_the_pending_window() { /* pending, then Event::Bluetooth(None) → busy still Some; action None; deadline still fires */ }
 #[test] fn a_new_bluetooth_device_in_a_scan_asks_for_polls_once() { /* recorder.appeared == 1 after the device appears; 1 still after an unrelated DevicesChanged */ }
 #[test] fn bluetooth_never_touches_the_store_or_activity() { /* saves() and activity entries unchanged across report, action, timeout */ }
@@ -356,7 +375,7 @@ Tasks 2 to 6 start only after the owner's results are in `docs/audit/bluetooth-g
   - `usher_coreaudio::bluetooth::link(address: &str, action: BtAction) -> Result<(), LinkError>`:
     - `address` is the dashed form, and the call blocks.
     - `pub enum LinkError { NoDevice, Denied, Status(i32) }`. `Display` gives `device not paired`, `Bluetooth permission denied`, and `IOReturn 0x…`.
-    - `Denied` is the `IOReturn` Task 1 observed.
+    - `Denied`: the call failed and `CBManager.authorization` is restricted (1) or denied (2). Read it with `msg_send!` through the existing `objc2` dependency, linking CoreBluetooth; no new crate.
   - `src-tauri/src/bluetooth.rs`:
     - `pub struct PollPlan` with `fn shown(&mut self, now: Instant)`, `fn hidden(&mut self)`, `fn appeared(&mut self, now: Instant)`, `fn next_due(&self) -> Option<Instant>` and `fn take_due(&mut self, now: Instant) -> bool`. `take_due` is true when a poll should run now, and it re-arms +60 s only while shown.
     - `pub fn run_with_timeout(cmd: Command, timeout: Duration) -> Result<Vec<u8>, String>` waits with a `try_wait` loop, sleeping 50 ms. At the timeout it calls `kill()` then `wait()`. A non-zero exit or the timeout is an `Err`.
@@ -390,7 +409,7 @@ Tasks 2 to 6 start only after the owner's results are in `docs/audit/bluetooth-g
 - [ ] **Step 2: Run to verify they fail.**
 - [ ] **Step 3: Implement.** In `link`:
   - `deviceWithAddressString(&NSString::from_str(address))`; a `None` result is `NoDevice`.
-  - Then `openConnection()` or `closeConnection()`; a non-zero `IOReturn` is `Status`, or `Denied` for the observed code.
+  - Then `openConnection()` or `closeConnection()`; a non-zero `IOReturn` is `Denied` when the authorization says so, else `Status`.
   - The whole body is one `unsafe` block with a `// SAFETY:` line: the objc2 methods are `unsafe fn`, and the device is retained for the call.
 - [ ] **Step 4: Run the full gate.** Expected: pass. Read `src-tauri/Info.plist` after `pnpm build:app`, with `plutil -p target/aarch64-apple-darwin/release/bundle/macos/usher.app/Contents/Info.plist | grep Bluetooth`. It shows the usage string.
 - [ ] **Step 5: Commit:** `feat: Bluetooth poller, IOBluetooth connect and the bt_action command`
@@ -460,7 +479,7 @@ test("rows with no bluetooth entry render as before");
 
 - [ ] **Step 1: Write the docs.**
   - **ADR 0012** covers:
-    - `system_profiler` for battery and paired state, and why (no permission, no `unsafe`, a pure parser);
+    - `system_profiler` for paired state and `pmset -g accps -xml` for battery (departs from spec §7.1), the match by ids and name, and why (no permission, no `unsafe`, pure parsers);
     - IOBluetooth for Connect and Disconnect, and the `unsafe` scope widening to `bluetooth.rs`;
     - the shell-run worker (Decision 1) and Task 1's threading ruling;
     - the permission and the re-prompt after each update, accepted per spec §3;
