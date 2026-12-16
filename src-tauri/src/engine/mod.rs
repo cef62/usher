@@ -63,7 +63,7 @@ pub trait Shell {
     fn notice(&self, body: &str);
     /// Starts the blocking call off the engine thread; a failure comes back as `Event::BtFailed`.
     fn bt_link(&self, address: &BtAddress, action: BtAction, attempt: u32);
-    /// A headset came or went in a scan: the report is stale.
+    /// A headset came or went in a scan, or an attempt failed: the report may be stale.
     fn bt_changed(&self);
 }
 

@@ -48,7 +48,8 @@ pub(super) struct Bluetooth {
     report: Option<BtReport>,
     pending: BTreeMap<BtAddress, Pending>,
     attempts: u32,
-    errors: BTreeMap<BtAddress, String>,
+    /// With the attempt that failed.
+    errors: BTreeMap<BtAddress, (u32, String)>,
     /// Headsets in the last scan.
     connected: BTreeSet<BtAddress>,
 }
@@ -71,7 +72,7 @@ impl Bluetooth {
                 continue;
             };
             let busy = self.pending.get(&address).map(|p| p.action);
-            let error = self.errors.get(&address).cloned();
+            let error = self.errors.get(&address).map(|(_, text)| text.clone());
             if busy.is_some() || error.is_some() {
                 let bt = rows.entry(row.key.clone()).or_default();
                 bt.busy = busy;
@@ -109,7 +110,7 @@ impl Bluetooth {
         for address in &late {
             if let Some(p) = self.pending.remove(address) {
                 warn!("bluetooth {:?} {}: timed out", p.action, address.redacted());
-                self.errors.insert(address.clone(), p.error());
+                self.errors.insert(address.clone(), (p.attempt, p.error()));
             }
         }
         !late.is_empty()
@@ -162,6 +163,15 @@ impl<A: AudioSystem, S: Shell> Engine<A, S> {
     pub(super) fn on_bt_failed(&mut self, address: &BtAddress, attempt: u32, why: &LinkFailure) {
         let bt = &mut self.bluetooth;
         if bt.pending.get(address).is_none_or(|p| p.attempt != attempt) {
+            // a slow answer to the permission prompt still says why this attempt timed out
+            if *why == LinkFailure::Denied
+                && let Some((failed, text)) = bt.errors.get_mut(address)
+                && *failed == attempt
+            {
+                *text = DENIED.to_string();
+                self.emit();
+                return;
+            }
             debug!("late bluetooth failure for {}: {why:?}", address.redacted());
             return;
         }
@@ -171,8 +181,9 @@ impl<A: AudioSystem, S: Shell> Engine<A, S> {
                 LinkFailure::Denied => DENIED.to_string(),
                 LinkFailure::Error(e) => format!("{}: {e}", p.error()),
             };
-            bt.errors.insert(address.clone(), text);
+            bt.errors.insert(address.clone(), (attempt, text));
         }
+        self.shell.bt_changed();
         self.emit();
     }
 
@@ -187,6 +198,8 @@ impl<A: AudioSystem, S: Shell> Engine<A, S> {
 
     pub(super) fn tick_bluetooth(&mut self, now: Instant) {
         if self.bluetooth.expire(now) {
+            // a poll during the attempt can have caught a state that did not last
+            self.shell.bt_changed();
             self.emit();
         }
     }

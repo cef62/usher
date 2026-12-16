@@ -318,3 +318,35 @@ fn bluetooth_never_touches_the_store_or_activity() {
     assert_eq!(r.e.state(), &state);
     assert!(r.rec.notices().is_empty() && r.fake.world().sets.is_empty());
 }
+
+#[test]
+fn a_denial_after_the_window_still_explains_the_timeout() {
+    let mut r = Rig::new(false);
+    r.act(BtAction::Connect, OUT, 10).unwrap();
+    r.e.tick(at(10_010));
+    r.fail(1, LinkFailure::Error("late".into()), 11_000);
+    assert_eq!(r.error().unwrap(), "Couldn't connect Pixel Buds Pro");
+    r.fail(1, LinkFailure::Denied, 12_000);
+    assert!(r.error().unwrap().starts_with("Allow usher in"));
+    r.act(BtAction::Connect, OUT, 13_000).unwrap();
+    r.fail(1, LinkFailure::Denied, 13_010);
+    assert_eq!(r.error(), None, "a newer attempt is running");
+}
+
+#[test]
+fn a_failed_attempt_asks_for_a_new_report() {
+    let mut r = Rig::new(false);
+    r.act(BtAction::Connect, OUT, 10).unwrap();
+    r.e.handle(Event::Bluetooth(Some(paired(true))), at(5_000));
+    r.e.tick(at(10_010));
+    assert_eq!(
+        r.row(OUT).action,
+        None,
+        "the report is wrong until a new poll"
+    );
+    assert_eq!(r.rec.headset_changes(), 1);
+    r.e.handle(Event::Bluetooth(Some(paired(false))), at(13_000));
+    r.act(BtAction::Connect, OUT, 13_010).unwrap();
+    r.fail(2, LinkFailure::Error("e".into()), 13_020);
+    assert_eq!(r.rec.headset_changes(), 2);
+}

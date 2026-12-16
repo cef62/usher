@@ -79,7 +79,7 @@ export function RoleList({ role, rows, now, send, bluetooth, btAction }: Props) 
                 onPromote={() => void send({ kind: "promote", args: { role, key: r.key } })}
                 onMove={(d) => { const o = stepOrder(keys, r.key, d); if (o) reorder(o, r.key); }}
                 onNeverUse={() => void send({ kind: "setNeverUse", args: { role, key: r.key, on: !r.neverUse } })}
-                onBt={(action) => void btAction(action, r.key)}
+                onBt={(action) => { setSaid(`${action === "connect" ? "Connecting" : "Disconnecting"} ${r.name}…`); void btAction(action, r.key); }}
                 onForget={() => void send({ kind: "forget", args: { key: r.key } })}
               />
             ))}

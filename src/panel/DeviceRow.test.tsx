@@ -9,13 +9,13 @@ const row = (p: Partial<Row> = {}): Row => ({
 });
 const bt = (p: Partial<BtRow> = {}): BtRow => ({ battery: null, action: null, busy: null, error: null, ...p });
 let asked: [string, string][] = [];
-const show = (r: Row, b?: BtRow) =>
-  mount(
-    <RoleList
-      role="output" rows={[r]} now={1} send={async () => true} bluetooth={b ? { k: b } : {}}
-      btAction={async (action, key) => (asked.push([action, key]), true)}
-    />,
-  ).root;
+const list = (r: Row, b?: BtRow) => (
+  <RoleList
+    role="output" rows={[r]} now={1} send={async () => true} bluetooth={b ? { k: b } : {}}
+    btAction={async (action, key) => (asked.push([action, key]), true)}
+  />
+);
+const show = (r: Row, b?: BtRow) => mount(list(r, b)).root;
 const menu = (root: Element) => {
   click(root.querySelector(".more")!);
   return [...root.querySelectorAll('[role="menuitem"]')];
@@ -37,6 +37,7 @@ test("the menu offers Connect for a disconnected paired row and sends the row's 
   expect(texts(items)).toEqual(["Connect", "Move up", "Move down", "Never use"]);
   click(items[0]!);
   expect(asked).toEqual([["connect", "k"]]);
+  expect(document.querySelector('[aria-live="polite"]')?.textContent).toBe("Connecting QC35…");
 });
 
 test("the menu offers Disconnect for a connected row", () => {
@@ -60,4 +61,21 @@ test("rows with no bluetooth entry render as before", () => {
   const root = show(row());
   expect(root.querySelector(".badge, .seen, [role=alert]")).toBeNull();
   expect(texts(menu(root))).toEqual(["Move up", "Move down", "Never use"]);
+});
+
+test("an open menu keeps the focus when its Bluetooth item goes or changes", () => {
+  const { root, rerender } = mount(list(row(), bt({ action: "disconnect" })));
+  menu(root);
+  expect(document.activeElement?.textContent).toBe("Disconnect");
+  rerender(list(row(), bt({ action: "connect" })));
+  expect(document.activeElement?.textContent).toBe("Move up");
+  rerender(list(row(), bt({ action: "disconnect" })));
+  (root.querySelector("[data-bt]") as HTMLElement).focus();
+  rerender(list(row(), bt()));
+  expect(document.activeElement?.textContent).toBe("Move up");
+});
+
+test("a busy row drops its badge, so the name keeps its room", () => {
+  const battery = { main: null, left: 80, right: 75, case: 40 };
+  expect(show(row(), bt({ battery, busy: "disconnect" })).querySelector(".badge")).toBeNull();
 });

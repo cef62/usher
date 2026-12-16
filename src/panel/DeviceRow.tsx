@@ -46,7 +46,7 @@ export function DeviceRow(p: RowProps) {
           <span className={row.neverUse ? "row-name struck" : "row-name"} title={row.name}>{row.name}</span>
           {row.active && <span className="badge">active</span>}
           {row.neverUse && <span className="badge">never use</span>}
-          {battery && <span className={battery.low ? "badge low" : "badge"}>{battery.text}</span>}
+          {battery && !busy && <span className={battery.low ? "badge low" : "badge"}>{battery.text}</span>}
           {busy && <span className="seen">{busy}</span>}
           {!busy && !row.connected && row.lastSeen !== null && <span className="seen">{lastSeen(row.lastSeen, p.now)}</span>}
         </button>
@@ -77,6 +77,10 @@ function RowMenu(a: { p: RowProps; moreRef: React.RefObject<HTMLButtonElement | 
   const ref = useRef<HTMLDivElement>(null);
   const items = () => [...(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
   useEffect(() => items()[0]?.focus(), []);
+  // a new report can remove the focused Connect or Disconnect; its replacement must not take the Return meant for it
+  useEffect(() => {
+    if (document.activeElement === document.body) ref.current?.querySelector<HTMLElement>('[role="menuitem"]:not([data-bt])')?.focus();
+  });
   const done = (fn: () => void) => () => { fn(); a.close(); a.moreRef.current?.focus(); };
   const key = (e: KeyboardEvent) => {
     const list = items();
@@ -92,7 +96,7 @@ function RowMenu(a: { p: RowProps; moreRef: React.RefObject<HTMLButtonElement | 
   return (
     <div ref={ref} role="menu" className="menu" onKeyDown={key} onMouseDown={(e) => e.preventDefault()} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) a.close(); }}>
       {p.bt?.action && !p.bt.busy && (
-        <Item text={p.bt.action === "connect" ? "Connect" : "Disconnect"} run={done(() => p.onBt(p.bt!.action!))} />
+        <Item key={p.bt.action} bt text={p.bt.action === "connect" ? "Connect" : "Disconnect"} run={done(() => p.onBt(p.bt!.action!))} />
       )}
       <Item text="Move up" off={p.first} run={done(() => p.onMove(-1))} />
       <Item text="Move down" off={p.last} run={done(() => p.onMove(1))} />
@@ -102,9 +106,9 @@ function RowMenu(a: { p: RowProps; moreRef: React.RefObject<HTMLButtonElement | 
   );
 }
 
-function Item(p: { text: string; off?: boolean; run: () => void }) {
+function Item(p: { text: string; off?: boolean; bt?: boolean; run: () => void }) {
   return (
-    <button type="button" role="menuitem" aria-disabled={p.off ? true : undefined} onClick={p.off ? undefined : p.run}>{p.text}</button>
+    <button type="button" role="menuitem" data-bt={p.bt} aria-disabled={p.off ? true : undefined} onClick={p.off ? undefined : p.run}>{p.text}</button>
   );
 }
 
